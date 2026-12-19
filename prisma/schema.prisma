@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Katalog produk yang dijual di Shopee & TikTok Shop
+model Product {
+  id               String      @id @default(cuid())
+  sku              String      @unique
+  name             String
+  category         String
+  cogs             Float // modal per unit (harga beli)
+  priceShopee      Float
+  priceTiktok      Float
+  stock            Int // stok gudang bersama untuk semua platform
+  lowStockThreshold Int        @default(5)
+  isActive         Boolean     @default(true)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  orderItems       OrderItem[]
+}
+
+// Pesanan dari Shopee / TikTok Shop
+model Order {
+  id           String      @id @default(cuid())
+  platform     String // SHOPEE | TIKTOK
+  orderRef     String      @unique // nomor order dari marketplace
+  customerName String
+  city         String
+  subtotal     Float // harga jual barang
+  shippingFee  Float // ongkir dibayar pembeli
+  shippingCost Float // ongkir ditanggung penjual
+  adminFee     Float // fee marketplace (admin/komisi)
+  payout       Float // uang yang masuk ke penjual
+  cogs         Float // total modal barang
+  profit       Float // payout - cogs - shippingCost
+  status       String // UNPAID | READY_TO_SHIP | SHIPPED | COMPLETED | CANCELLED
+  note         String?
+  orderDate    DateTime
+  createdAt    DateTime    @default(now())
+  isDemo       Boolean     @default(false)
+  items        OrderItem[]
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  name      String // snapshot nama produk
+  qty       Int
+  unitPrice Float
+  unitCogs  Float
+}
+
+// Notifikasi in-app
+model Notification {
+  id        String   @id @default(cuid())
+  type      String // NEW_ORDER | LOW_STOCK | SYNC_INFO | SYNC_ERROR | SYSTEM
+  title     String
+  message   String
+  platform  String?
+  orderId   String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+// Konfigurasi integrasi (singleton id = "main")
+model Integration {
+  id                  String    @id @default("main")
+  demoMode            Boolean   @default(true)
+  // Shopee Open Platform
+  shopeePartnerId     String?
+  shopeePartnerKey    String?
+  shopeeShopId        String?
+  shopeeCode          String?
+  shopeeAccessToken   String?
+  shopeeRefreshToken  String?
+  shopeeEnv           String    @default("sandbox") // sandbox | live
+  shopeeStatus        String    @default("disconnected") // disconnected | connected
+  shopeeConnectedAt   DateTime?
+  // TikTok Shop Open Platform
+  tiktokAppKey        String?
+  tiktokAppSecret     String?
+  tiktokServiceId     String?
+  tiktokCode          String?
+  tiktokAccessToken   String?
+  tiktokRefreshToken  String?
+  tiktokShopId        String?
+  tiktokShopCipher    String?
+  tiktokStatus        String    @default("disconnected")
+  tiktokConnectedAt   DateTime?
+  // Telegram
+  telegramBotToken    String?
+  telegramChatId      String?
+  telegramEnabled     Boolean   @default(false)
+  // Sinkronisasi
+  autoSync            Boolean   @default(true)
+  syncIntervalSec     Int       @default(30)
+  lastSyncAt          DateTime?
+  updatedAt           DateTime  @updatedAt
+}
+
+// Pengaturan fee & ongkir (singleton id = "main")
+model FeeSetting {
+  id           String   @id @default("main")
+  shopeeFeePct Float    @default(8.0) // estimasi, bisa diubah
+  tiktokFeePct Float    @default(6.5) // estimasi, bisa diubah
+  shippingCost Float    @default(12000)
+  updatedAt    DateTime @updatedAt
+}
+
+// Penanda status internal aplikasi (mis. "demoCleared" = data demo
+// sudah dihapus manual lewat tombol Mulai dari Awal)
+model AppState {
+  id        String   @id
+  updatedAt DateTime @updatedAt
+}
