@@ -1,0 +1,38 @@
+name: Bongkar OmzetKu
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bongkar omzetku.zip
+        run: |
+          if [ ! -f omzetku.zip ]; then
+            echo "omzetku.zip tidak ada - tidak ada yang perlu dibongkar."
+            exit 0
+          fi
+          unzip -q omzetku.zip
+          rm omzetku.zip
+          shopt -s dotglob
+          mv omzetku/* .
+          rmdir omzetku
+
+      - name: Simpan hasilnya ke repo
+        run: |
+          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then
+            echo "Tidak ada perubahan."
+            exit 0
+          fi
+          git config user.name "omzetku-bot"
+          git config user.email "omzetku-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Bongkar kode sumber OmzetKu"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
